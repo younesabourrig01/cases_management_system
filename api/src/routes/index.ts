@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { phoneRoutes } from './phone.routes';
 import { caseRoutes } from './case.routes';
+import { syncRoutes } from './sync.routes';
 
 const router = Router();
 
@@ -11,5 +12,6 @@ router.get('/health', (_req, res) => {
 
 router.use('/phones', phoneRoutes);
 router.use('/cases', caseRoutes);
+router.use('/sync', syncRoutes);
 
 export const apiRoutes = router;

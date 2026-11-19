@@ -2,8 +2,10 @@ import mongoose, { Document, Schema } from 'mongoose';
 
 export interface IPhone extends Document {
   name: string;
-  maker: string;
-  image: string;
+  brand?: string;
+  image?: string;
+  isDeleted: boolean;
+  deletedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -16,16 +18,25 @@ const phoneSchema = new Schema<IPhone>(
       trim: true,
       maxlength: [100, 'Phone name cannot exceed 100 characters'],
     },
-    maker: {
+    brand: {
       type: String,
-      required: [true, 'Phone maker is required'],
       trim: true,
-      maxlength: [50, 'Maker name cannot exceed 50 characters'],
+      default: '',
+      maxlength: [50, 'Brand name cannot exceed 50 characters'],
     },
     image: {
       type: String,
-      required: [true, 'Phone image is required'],
       trim: true,
+      default: '',
+    },
+    isDeleted: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    deletedAt: {
+      type: Date,
+      default: null,
     },
   },
   {
@@ -42,7 +53,7 @@ phoneSchema.virtual('cases', {
   foreignField: 'phoneId',
 });
 
-// Indexing for faster search by maker and name
-phoneSchema.index({ name: 1, maker: 1 });
+// Indexing for faster search by brand and name
+phoneSchema.index({ name: 1, brand: 1 });
 
 export const Phone = mongoose.model<IPhone>('Phone', phoneSchema);

@@ -4,6 +4,8 @@ export interface ICase extends Document {
   phoneId: Types.ObjectId;
   name: string;
   image?: string;
+  isDeleted: boolean;
+  deletedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -26,6 +28,15 @@ const caseSchema = new Schema<ICase>(
       type: String,
       trim: true,
       default: '',
+    },
+    isDeleted: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    deletedAt: {
+      type: Date,
+      default: null,
     },
   },
   {
