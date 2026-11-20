@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Smartphone, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useCreatePhoneMutation, useUpdatePhoneMutation } from '../api/casesApi';
+import { ImagePicker } from './ImagePicker';
 import type { Phone } from '../types';
 
 interface PhoneModalProps {
@@ -142,33 +143,12 @@ export const PhoneModal: React.FC<PhoneModalProps> = ({
             </div>
           </div>
 
-          {/* Image URL */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Image URL (optional)
-            </label>
-            <div className="flex gap-2">
-              <input
-                type="url"
-                placeholder="https://images.unsplash.com/..."
-                value={image}
-                onChange={(e) => setImage(e.target.value)}
-                className="flex-1 px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-hidden focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 transition-all text-slate-900 placeholder:text-slate-400"
-              />
-              {image && (
-                <div className="w-10 h-10 rounded-xl border border-slate-200 overflow-hidden bg-slate-50 shrink-0 flex items-center justify-center">
-                  <img
-                    src={image}
-                    alt="Preview"
-                    className="w-full h-full object-cover"
-                    onError={(e) => {
-                      (e.target as HTMLElement).style.display = 'none';
-                    }}
-                  />
-                </div>
-              )}
-            </div>
-          </div>
+          {/* Local File Image Picker */}
+          <ImagePicker
+            label="Phone Image (from your files)"
+            value={image}
+            onChange={(base64) => setImage(base64)}
+          />
 
           {/* Actions */}
           <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
