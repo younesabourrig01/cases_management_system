@@ -14,6 +14,23 @@ export interface LocalPhoneRow {
   cases_count?: number;
 }
 
+export interface PhoneQueryParams {
+  search?: string;
+  brand?: string;
+  page?: number;
+  limit?: number;
+  includeDeleted?: boolean;
+}
+
+export interface PaginatedResult<T> {
+  data: T[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasMore: boolean;
+}
+
 export const phoneRepo = {
   /**
    * Retrieves all non-deleted phones with their associated case counts.
@@ -26,6 +43,82 @@ export const phoneRepo = {
       : `SELECT p.*, (SELECT COUNT(*) FROM cases c WHERE c.phone_id = p.id AND c.is_deleted = 0) as cases_count 
          FROM phones p WHERE p.is_deleted = 0 ORDER BY p.created_at DESC`;
     return db.prepare(query).all() as LocalPhoneRow[];
+  },
+
+  /**
+   * Database-level search & pagination for infinite scrolling.
+   */
+  getPhonesPaginated(params: PhoneQueryParams): PaginatedResult<LocalPhoneRow> {
+    const db = getLocalDb();
+    const {
+      search = '',
+      brand = '',
+      page = 1,
+      limit = 12,
+      includeDeleted = false,
+    } = params;
+
+    const conditions: string[] = [];
+    const args: any[] = [];
+
+    if (!includeDeleted) {
+      conditions.push('p.is_deleted = 0');
+    }
+
+    if (search && search.trim()) {
+      conditions.push('(p.name LIKE ? OR p.brand LIKE ?)');
+      const term = `%${search.trim()}%`;
+      args.push(term, term);
+    }
+
+    if (brand && brand.trim() && brand !== 'ALL') {
+      conditions.push('p.brand = ?');
+      args.push(brand.trim());
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    // Total matching records
+    const countSql = `SELECT COUNT(*) as total FROM phones p ${whereClause}`;
+    const countRow = db.prepare(countSql).get(...args) as { total: number };
+    const total = countRow?.total || 0;
+
+    // Data with limit and offset
+    const offset = Math.max(0, (page - 1) * limit);
+    const dataSql = `
+      SELECT p.*, (SELECT COUNT(*) FROM cases c WHERE c.phone_id = p.id AND c.is_deleted = 0) as cases_count 
+      FROM phones p 
+      ${whereClause} 
+      ORDER BY p.created_at DESC 
+      LIMIT ? OFFSET ?
+    `;
+
+    const data = db.prepare(dataSql).all(...args, limit, offset) as LocalPhoneRow[];
+    const totalPages = Math.ceil(total / limit) || 1;
+    const hasMore = page < totalPages;
+
+    return {
+      data,
+      total,
+      page,
+      limit,
+      totalPages,
+      hasMore,
+    };
+  },
+
+  getAllBrands(): string[] {
+    const db = getLocalDb();
+    const rows = db
+      .prepare("SELECT DISTINCT brand FROM phones WHERE is_deleted = 0 AND brand != '' ORDER BY brand ASC")
+      .all() as { brand: string }[];
+    return rows.map((r) => r.brand);
+  },
+
+  getTotalCount(): number {
+    const db = getLocalDb();
+    const row = db.prepare('SELECT COUNT(*) as total FROM phones WHERE is_deleted = 0').get() as { total: number };
+    return row?.total || 0;
   },
 
   /**
@@ -91,14 +184,12 @@ export const phoneRepo = {
     const now = new Date().toISOString();
 
     db.transaction(() => {
-      // Soft-delete the phone
       db.prepare(`
         UPDATE phones
         SET is_deleted = 1, deleted_at = ?, updated_at = ?
         WHERE id = ?
       `).run(now, now, id);
 
-      // Cascade soft-delete its cases
       db.prepare(`
         UPDATE cases
         SET is_deleted = 1, deleted_at = ?, updated_at = ?

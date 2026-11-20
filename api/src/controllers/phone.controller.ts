@@ -5,10 +5,24 @@ import { phoneRepo } from '../local-db';
  * Phone CRUD controllers — 100% offline with SQLite.
  */
 
-export const getPhones = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+export const getPhones = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const phones = phoneRepo.getAll();
-    res.status(200).json({ success: true, count: phones.length, data: phones });
+    const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+    const brand = typeof req.query.brand === 'string' ? req.query.brand : undefined;
+    const page = req.query.page ? parseInt(String(req.query.page), 10) : 1;
+    const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 12;
+
+    const result = phoneRepo.getPhonesPaginated({ search, brand, page, limit });
+
+    res.status(200).json({
+      success: true,
+      data: result.data,
+      total: result.total,
+      page: result.page,
+      limit: result.limit,
+      totalPages: result.totalPages,
+      hasMore: result.hasMore,
+    });
   } catch (error) {
     next(error);
   }

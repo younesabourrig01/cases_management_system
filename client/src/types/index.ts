@@ -31,6 +31,22 @@ export interface ApiResponse<T> {
   count?: number;
 }
 
+export interface PaginatedResponse<T> {
+  success: boolean;
+  data: T[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasMore: boolean;
+}
+
+export interface StatsData {
+  totalPhones: number;
+  totalCases: number;
+  brands: string[];
+}
+
 export interface CreatePhoneInput {
   name: string;
   brand?: string;

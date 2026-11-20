@@ -7,9 +7,22 @@ import { caseRepo } from '../local-db';
 
 export const getCases = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
+    const search = typeof req.query.search === 'string' ? req.query.search : undefined;
     const phoneId = typeof req.query.phoneId === 'string' ? req.query.phoneId : undefined;
-    const cases = caseRepo.getAll(phoneId);
-    res.status(200).json({ success: true, count: cases.length, data: cases });
+    const page = req.query.page ? parseInt(String(req.query.page), 10) : 1;
+    const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 12;
+
+    const result = caseRepo.getCasesPaginated({ search, phoneId, page, limit });
+
+    res.status(200).json({
+      success: true,
+      data: result.data,
+      total: result.total,
+      page: result.page,
+      limit: result.limit,
+      totalPages: result.totalPages,
+      hasMore: result.hasMore,
+    });
   } catch (error) {
     next(error);
   }
@@ -18,8 +31,21 @@ export const getCases = async (req: Request, res: Response, next: NextFunction):
 export const getCasesByPhone = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const phoneId = String(req.params.phoneId);
-    const cases = caseRepo.getByPhone(phoneId);
-    res.status(200).json({ success: true, count: cases.length, data: cases });
+    const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+    const page = req.query.page ? parseInt(String(req.query.page), 10) : 1;
+    const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 12;
+
+    const result = caseRepo.getCasesPaginated({ phoneId, search, page, limit });
+
+    res.status(200).json({
+      success: true,
+      data: result.data,
+      total: result.total,
+      page: result.page,
+      limit: result.limit,
+      totalPages: result.totalPages,
+      hasMore: result.hasMore,
+    });
   } catch (error) {
     next(error);
   }

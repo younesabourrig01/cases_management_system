@@ -14,7 +14,98 @@ export interface LocalCaseRow {
   sync_status: 'synced' | 'pending_create' | 'pending_update' | 'pending_delete';
 }
 
+export interface CaseQueryParams {
+  phoneId?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+  includeDeleted?: boolean;
+}
+
+export interface PaginatedResult<T> {
+  data: T[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasMore: boolean;
+}
+
 export const caseRepo = {
+  /**
+   * Database-level search & pagination for infinite scrolling.
+   */
+  getCasesPaginated(params: CaseQueryParams): PaginatedResult<LocalCaseRow> {
+    const db = getLocalDb();
+    const {
+      phoneId,
+      search = '',
+      page = 1,
+      limit = 12,
+      includeDeleted = false,
+    } = params;
+
+    const conditions: string[] = [];
+    const args: any[] = [];
+
+    if (!includeDeleted) {
+      conditions.push('c.is_deleted = 0');
+    }
+
+    if (phoneId && phoneId.trim()) {
+      conditions.push('c.phone_id = ?');
+      args.push(phoneId.trim());
+    }
+
+    if (search && search.trim()) {
+      conditions.push('(c.name LIKE ? OR p.name LIKE ?)');
+      const term = `%${search.trim()}%`;
+      args.push(term, term);
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    // Total count across the whole DB matching conditions
+    const countSql = `
+      SELECT COUNT(*) as total 
+      FROM cases c 
+      LEFT JOIN phones p ON c.phone_id = p.id 
+      ${whereClause}
+    `;
+    const countRow = db.prepare(countSql).get(...args) as { total: number };
+    const total = countRow?.total || 0;
+
+    // Paginated results with limit and offset
+    const offset = Math.max(0, (page - 1) * limit);
+    const dataSql = `
+      SELECT c.*, p.name as phone_name 
+      FROM cases c 
+      LEFT JOIN phones p ON c.phone_id = p.id 
+      ${whereClause} 
+      ORDER BY c.created_at DESC 
+      LIMIT ? OFFSET ?
+    `;
+
+    const data = db.prepare(dataSql).all(...args, limit, offset) as LocalCaseRow[];
+    const totalPages = Math.ceil(total / limit) || 1;
+    const hasMore = page < totalPages;
+
+    return {
+      data,
+      total,
+      page,
+      limit,
+      totalPages,
+      hasMore,
+    };
+  },
+
+  getTotalCount(): number {
+    const db = getLocalDb();
+    const row = db.prepare('SELECT COUNT(*) as total FROM cases WHERE is_deleted = 0').get() as { total: number };
+    return row?.total || 0;
+  },
+
   /**
    * Retrieves all non-deleted cases, optionally filtered by phoneId.
    */

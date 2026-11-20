@@ -3,6 +3,8 @@ import type {
   Phone,
   Case,
   ApiResponse,
+  PaginatedResponse,
+  StatsData,
   CreatePhoneInput,
   UpdatePhoneInput,
   CreateCaseInput,
@@ -14,19 +16,37 @@ export const casesApi = createApi({
   baseQuery: fetchBaseQuery({
     baseUrl: '/api',
   }),
-  tagTypes: ['Phone', 'Case'],
+  tagTypes: ['Phone', 'Case', 'Stats'],
   endpoints: (builder) => ({
-    // Phone endpoints
-    getPhones: builder.query<Phone[], void>({
-      query: () => '/phones',
-      transformResponse: (response: ApiResponse<Phone[]>) => response.data,
-      providesTags: (result) =>
-        result
-          ? [
-              ...result.map(({ id }) => ({ type: 'Phone' as const, id })),
-              { type: 'Phone', id: 'LIST' },
-            ]
-          : [{ type: 'Phone', id: 'LIST' }],
+    // Overall Stats
+    getStats: builder.query<StatsData, void>({
+      query: () => '/stats',
+      transformResponse: (response: ApiResponse<StatsData>) => response.data,
+      providesTags: ['Stats'],
+    }),
+
+    // Paginated & Searchable Phones (Database-level search)
+    getPhones: builder.query<
+      PaginatedResponse<Phone>,
+      { search?: string; brand?: string; page?: number; limit?: number } | void
+    >({
+      query: (args) => {
+        const params = new URLSearchParams();
+        if (args?.search) params.append('search', args.search);
+        if (args?.brand && args.brand !== 'ALL') params.append('brand', args.brand);
+        if (args?.page) params.append('page', String(args.page));
+        if (args?.limit) params.append('limit', String(args.limit));
+        const queryStr = params.toString();
+        return queryStr ? `/phones?${queryStr}` : '/phones';
+      },
+      providesTags: ['Phone'],
+    }),
+
+    // Simple all phones list (for selects/modals)
+    getAllPhonesList: builder.query<Phone[], void>({
+      query: () => '/phones?limit=1000',
+      transformResponse: (response: PaginatedResponse<Phone>) => response.data,
+      providesTags: ['Phone'],
     }),
 
     getPhoneById: builder.query<Phone, string>({
@@ -42,7 +62,7 @@ export const casesApi = createApi({
         body,
       }),
       transformResponse: (response: ApiResponse<Phone>) => response.data,
-      invalidatesTags: [{ type: 'Phone', id: 'LIST' }],
+      invalidatesTags: ['Phone', 'Stats'],
     }),
 
     updatePhone: builder.mutation<Phone, { id: string; body: UpdatePhoneInput }>({
@@ -54,8 +74,9 @@ export const casesApi = createApi({
       transformResponse: (response: ApiResponse<Phone>) => response.data,
       invalidatesTags: (_result, _error, { id }) => [
         { type: 'Phone', id },
-        { type: 'Phone', id: 'LIST' },
-        { type: 'Case', id: 'LIST' },
+        'Phone',
+        'Case',
+        'Stats',
       ],
     }),
 
@@ -64,34 +85,24 @@ export const casesApi = createApi({
         url: `/phones/${id}`,
         method: 'DELETE',
       }),
-      invalidatesTags: [
-        { type: 'Phone', id: 'LIST' },
-        { type: 'Case', id: 'LIST' },
-      ],
+      invalidatesTags: ['Phone', 'Case', 'Stats'],
     }),
 
-    // Case endpoints
-    getCases: builder.query<Case[], { phoneId?: string } | void>({
+    // Paginated & Searchable Cases (Database-level search)
+    getCases: builder.query<
+      PaginatedResponse<Case>,
+      { search?: string; phoneId?: string; page?: number; limit?: number } | void
+    >({
       query: (args) => {
-        if (args && args.phoneId) {
-          return `/cases?phoneId=${args.phoneId}`;
-        }
-        return '/cases';
+        const params = new URLSearchParams();
+        if (args?.search) params.append('search', args.search);
+        if (args?.phoneId) params.append('phoneId', args.phoneId);
+        if (args?.page) params.append('page', String(args.page));
+        if (args?.limit) params.append('limit', String(args.limit));
+        const queryStr = params.toString();
+        return queryStr ? `/cases?${queryStr}` : '/cases';
       },
-      transformResponse: (response: ApiResponse<Case[]>) => response.data,
-      providesTags: (result) =>
-        result
-          ? [
-              ...result.map(({ id }) => ({ type: 'Case' as const, id })),
-              { type: 'Case', id: 'LIST' },
-            ]
-          : [{ type: 'Case', id: 'LIST' }],
-    }),
-
-    getCasesByPhone: builder.query<Case[], string>({
-      query: (phoneId) => `/cases/phone/${phoneId}`,
-      transformResponse: (response: ApiResponse<Case[]>) => response.data,
-      providesTags: [{ type: 'Case', id: 'LIST' }],
+      providesTags: ['Case'],
     }),
 
     getCaseById: builder.query<Case, string>({
@@ -107,10 +118,7 @@ export const casesApi = createApi({
         body,
       }),
       transformResponse: (response: ApiResponse<Case>) => response.data,
-      invalidatesTags: [
-        { type: 'Case', id: 'LIST' },
-        { type: 'Phone', id: 'LIST' },
-      ],
+      invalidatesTags: ['Case', 'Phone', 'Stats'],
     }),
 
     updateCase: builder.mutation<Case, { id: string; body: UpdateCaseInput }>({
@@ -122,7 +130,7 @@ export const casesApi = createApi({
       transformResponse: (response: ApiResponse<Case>) => response.data,
       invalidatesTags: (_result, _error, { id }) => [
         { type: 'Case', id },
-        { type: 'Case', id: 'LIST' },
+        'Case',
       ],
     }),
 
@@ -131,22 +139,20 @@ export const casesApi = createApi({
         url: `/cases/${id}`,
         method: 'DELETE',
       }),
-      invalidatesTags: [
-        { type: 'Case', id: 'LIST' },
-        { type: 'Phone', id: 'LIST' },
-      ],
+      invalidatesTags: ['Case', 'Phone', 'Stats'],
     }),
   }),
 });
 
 export const {
+  useGetStatsQuery,
   useGetPhonesQuery,
+  useGetAllPhonesListQuery,
   useGetPhoneByIdQuery,
   useCreatePhoneMutation,
   useUpdatePhoneMutation,
   useDeletePhoneMutation,
   useGetCasesQuery,
-  useGetCasesByPhoneQuery,
   useGetCaseByIdQuery,
   useCreateCaseMutation,
   useUpdateCaseMutation,

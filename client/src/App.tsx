@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import {
-  useGetPhonesQuery,
-  useGetCasesQuery,
+  useGetStatsQuery,
+  useGetAllPhonesListQuery,
   useDeletePhoneMutation,
   useDeleteCaseMutation,
 } from './api/casesApi';
@@ -19,9 +19,16 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<'phones' | 'cases'>('phones');
   const [selectedPhoneFilter, setSelectedPhoneFilter] = useState<string | null>(null);
 
-  // RTK Query hooks
-  const { data: phones = [], isLoading: isLoadingPhones } = useGetPhonesQuery();
-  const { data: cases = [], isLoading: isLoadingCases } = useGetCasesQuery();
+  // Overall database stats
+  const { data: stats } = useGetStatsQuery();
+  const totalPhones = stats?.totalPhones || 0;
+  const totalCases = stats?.totalCases || 0;
+  const availableBrands = stats?.brands || [];
+
+  // All phones list for dropdown in modals
+  const { data: allPhones = [] } = useGetAllPhonesListQuery();
+
+  // Mutations
   const [deletePhone, { isLoading: isDeletingPhone }] = useDeletePhoneMutation();
   const [deleteCase, { isLoading: isDeletingCase }] = useDeleteCaseMutation();
 
@@ -67,7 +74,7 @@ export default function App() {
   // Handlers for Case actions
   const handleOpenAddCase = () => {
     setCaseToEdit(null);
-    setDefaultPhoneIdForCase(selectedPhoneFilter || (phones[0]?.id ?? undefined));
+    setDefaultPhoneIdForCase(selectedPhoneFilter || (allPhones[0]?.id ?? undefined));
     setIsCaseModalOpen(true);
   };
 
@@ -107,24 +114,23 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col text-slate-800">
-      {/* Navbar Header */}
+      {/* Navbar Header (Confika) */}
       <Navbar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
-        phonesCount={phones.length}
-        casesCount={cases.length}
+        phonesCount={totalPhones}
+        casesCount={totalCases}
       />
 
-      {/* Main Content Area */}
+      {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Light Stats Overview */}
-        <StatsOverview phones={phones} cases={cases} />
+        {/* Simple 2-Stat Overview (Phones & Cases only) */}
+        <StatsOverview totalPhones={totalPhones} totalCases={totalCases} />
 
         {/* Tab Content */}
         {activeTab === 'phones' ? (
           <PhoneList
-            phones={phones}
-            isLoading={isLoadingPhones}
+            availableBrands={availableBrands}
             onAddPhone={handleOpenAddPhone}
             onEditPhone={handleOpenEditPhone}
             onDeletePhone={handlePromptDeletePhone}
@@ -132,9 +138,7 @@ export default function App() {
           />
         ) : (
           <CaseList
-            cases={cases}
-            phones={phones}
-            isLoading={isLoadingCases}
+            phones={allPhones}
             selectedPhoneId={selectedPhoneFilter}
             onClearPhoneFilter={() => setSelectedPhoneFilter(null)}
             onSelectPhoneFilter={(id) => setSelectedPhoneFilter(id || null)}
@@ -157,7 +161,7 @@ export default function App() {
         onClose={() => setIsCaseModalOpen(false)}
         caseToEdit={caseToEdit}
         defaultPhoneId={defaultPhoneIdForCase}
-        phones={phones}
+        phones={allPhones}
       />
 
       <DeleteConfirmModal
