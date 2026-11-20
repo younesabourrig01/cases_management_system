@@ -54,19 +54,6 @@ Open the URL printed by Vite—normally
 [http://localhost:5173](http://localhost:5173)—in a browser. Keep both
 terminals running while using the app. Stop either one with `Ctrl+C`.
 
-## Moving your data to another computer
-
-All app data is in `api/local_cases.sqlite`. To transfer it:
-
-1. Stop the API on both computers.
-2. Copy `api/local_cases.sqlite` from the old computer to the same location on
-   the new one, replacing the new file if it exists.
-3. Start the API and client normally.
-
-If the old computer has `local_cases.sqlite-wal` and `local_cases.sqlite-shm`
-files, copy those alongside the main `.sqlite` file too. The safest option is
-to copy all three while the API is stopped.
-
 ## Notes
 
 - The SQLite database is created automatically the first time the API starts.
