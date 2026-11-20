@@ -10,6 +10,9 @@ import {
 
 const router = Router();
 
+// Get all cases (optional ?phoneId=... query)
+router.get('/', caseController.getCases);
+
 // Get cases by phone id: /api/cases/phone/:phoneId
 router.get(
   '/phone/:phoneId',

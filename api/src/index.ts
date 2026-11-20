@@ -1,16 +1,18 @@
 import { createApp } from './app';
-import { connectDB } from './config/db';
 import { config } from './config/env';
+import { getLocalDb } from './local-db';
 
 const startServer = async () => {
-  // Connect to MongoDB database
-  await connectDB();
+  // Initialize SQLite database (100% offline-first)
+  getLocalDb();
+  console.log('[Database] 100% Offline SQLite database initialized.');
 
   const app = createApp();
 
   app.listen(config.port, () => {
     console.log(`[Server] Running in ${config.nodeEnv} mode on port ${config.port}`);
-    console.log(`[Server] Health check available at http://localhost:${config.port}/api/health`);
+    console.log(`[Server] API available at http://localhost:${config.port}/api`);
+    console.log(`[Server] Health check: http://localhost:${config.port}/api/health`);
   });
 };
 

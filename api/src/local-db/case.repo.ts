@@ -4,6 +4,7 @@ import { generateId } from './id';
 export interface LocalCaseRow {
   id: string;
   phone_id: string;
+  phone_name?: string;
   name: string;
   image: string;
   is_deleted: number;
@@ -15,13 +16,42 @@ export interface LocalCaseRow {
 
 export const caseRepo = {
   /**
+   * Retrieves all non-deleted cases, optionally filtered by phoneId.
+   */
+  getAll(phoneId?: string, includeDeleted = false): LocalCaseRow[] {
+    const db = getLocalDb();
+    if (phoneId) {
+      return this.getByPhone(phoneId, includeDeleted);
+    }
+    const query = includeDeleted
+      ? `SELECT c.*, p.name as phone_name 
+         FROM cases c 
+         LEFT JOIN phones p ON c.phone_id = p.id 
+         ORDER BY c.created_at DESC`
+      : `SELECT c.*, p.name as phone_name 
+         FROM cases c 
+         LEFT JOIN phones p ON c.phone_id = p.id 
+         WHERE c.is_deleted = 0 
+         ORDER BY c.created_at DESC`;
+    return db.prepare(query).all() as LocalCaseRow[];
+  },
+
+  /**
    * Retrieves all cases for a specific phone.
    */
   getByPhone(phoneId: string, includeDeleted = false): LocalCaseRow[] {
     const db = getLocalDb();
     const query = includeDeleted
-      ? 'SELECT * FROM cases WHERE phone_id = ? ORDER BY created_at DESC'
-      : 'SELECT * FROM cases WHERE phone_id = ? AND is_deleted = 0 ORDER BY created_at DESC';
+      ? `SELECT c.*, p.name as phone_name 
+         FROM cases c 
+         LEFT JOIN phones p ON c.phone_id = p.id 
+         WHERE c.phone_id = ? 
+         ORDER BY c.created_at DESC`
+      : `SELECT c.*, p.name as phone_name 
+         FROM cases c 
+         LEFT JOIN phones p ON c.phone_id = p.id 
+         WHERE c.phone_id = ? AND c.is_deleted = 0 
+         ORDER BY c.created_at DESC`;
     return db.prepare(query).all(phoneId) as LocalCaseRow[];
   },
 
@@ -30,11 +60,17 @@ export const caseRepo = {
    */
   getById(id: string): LocalCaseRow | undefined {
     const db = getLocalDb();
-    return db.prepare('SELECT * FROM cases WHERE id = ?').get(id) as LocalCaseRow | undefined;
+    const query = `
+      SELECT c.*, p.name as phone_name 
+      FROM cases c 
+      LEFT JOIN phones p ON c.phone_id = p.id 
+      WHERE c.id = ? AND c.is_deleted = 0
+    `;
+    return db.prepare(query).get(id) as LocalCaseRow | undefined;
   },
 
   /**
-   * Creates a new case locally with 'pending_create' sync status.
+   * Creates a new case locally.
    */
   create(data: { phoneId: string; name: string; image?: string; id?: string }): LocalCaseRow {
     const db = getLocalDb();
@@ -43,7 +79,7 @@ export const caseRepo = {
 
     const stmt = db.prepare(`
       INSERT INTO cases (id, phone_id, name, image, is_deleted, created_at, updated_at, sync_status)
-      VALUES (?, ?, ?, ?, 0, ?, ?, 'pending_create')
+      VALUES (?, ?, ?, ?, 0, ?, ?, 'synced')
     `);
 
     stmt.run(id, data.phoneId, data.name.trim(), (data.image || '').trim(), now, now);
@@ -52,7 +88,7 @@ export const caseRepo = {
   },
 
   /**
-   * Updates an existing case and sets sync_status appropriately.
+   * Updates an existing case.
    */
   update(id: string, data: Partial<{ name: string; image: string }>): LocalCaseRow | undefined {
     const db = getLocalDb();
@@ -63,13 +99,11 @@ export const caseRepo = {
     const name = data.name !== undefined ? data.name.trim() : existing.name;
     const image = data.image !== undefined ? data.image.trim() : existing.image;
 
-    const newSyncStatus = existing.sync_status === 'pending_create' ? 'pending_create' : 'pending_update';
-
     db.prepare(`
       UPDATE cases
-      SET name = ?, image = ?, updated_at = ?, sync_status = ?
+      SET name = ?, image = ?, updated_at = ?
       WHERE id = ?
-    `).run(name, image, now, newSyncStatus, id);
+    `).run(name, image, now, id);
 
     return this.getById(id);
   },
@@ -84,57 +118,12 @@ export const caseRepo = {
 
     const now = new Date().toISOString();
 
-    if (existing.sync_status === 'pending_create') {
-      db.prepare('DELETE FROM cases WHERE id = ?').run(id);
-      return true;
-    }
-
     db.prepare(`
       UPDATE cases
-      SET is_deleted = 1, deleted_at = ?, updated_at = ?, sync_status = 'pending_delete'
+      SET is_deleted = 1, deleted_at = ?, updated_at = ?
       WHERE id = ?
     `).run(now, now, id);
 
     return true;
-  },
-
-  /**
-   * Upserts a case pulled from cloud without triggering pending sync status.
-   */
-  upsertFromCloud(c: {
-    _id: string;
-    phoneId: string;
-    name: string;
-    image?: string;
-    isDeleted?: boolean;
-    deletedAt?: string | null;
-    createdAt?: string;
-    updatedAt?: string;
-  }): void {
-    const db = getLocalDb();
-    const now = new Date().toISOString();
-
-    db.prepare(`
-      INSERT INTO cases (id, phone_id, name, image, is_deleted, deleted_at, created_at, updated_at, sync_status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'synced')
-      ON CONFLICT(id) DO UPDATE SET
-        phone_id = excluded.phone_id,
-        name = excluded.name,
-        image = excluded.image,
-        is_deleted = excluded.is_deleted,
-        deleted_at = excluded.deleted_at,
-        updated_at = excluded.updated_at,
-        sync_status = 'synced'
-      WHERE excluded.updated_at >= cases.updated_at OR cases.sync_status = 'synced'
-    `).run(
-      c._id,
-      c.phoneId,
-      c.name,
-      c.image || '',
-      c.isDeleted ? 1 : 0,
-      c.deletedAt || null,
-      c.createdAt || now,
-      c.updatedAt || now
-    );
   },
 };
