@@ -20,7 +20,7 @@ export const getLocalDb = (options?: DatabaseOptions): Database.Database => {
 
   // Default path in api directory or specified path
   const defaultPath = path.resolve(process.cwd(), 'local_cases.sqlite');
-  const resolvedPath = options?.dbPath || defaultPath;
+  const resolvedPath = options?.dbPath || process.env.DB_PATH || defaultPath;
 
   const dbDir = path.dirname(resolvedPath);
   if (!fs.existsSync(dbDir)) {

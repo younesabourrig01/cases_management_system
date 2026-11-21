@@ -3,11 +3,12 @@
   "version": "1.0.0",
   "type": "module",
   "description": "",
-  "main": "index.js",
+  "main": "dist/server.cjs",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsc",
-    "start": "node dist/index.js",
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node22 --outfile=dist/server.cjs --external:better-sqlite3",
+    "build:tsc": "tsc",
+    "start": "node dist/server.cjs",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

@@ -11,10 +11,20 @@ import type {
   UpdateCaseInput,
 } from '../types';
 
+const getBaseUrl = (): string => {
+  if (import.meta.env.VITE_API_URL) {
+    return import.meta.env.VITE_API_URL;
+  }
+  if (typeof window !== 'undefined' && window.location.protocol === 'file:') {
+    return 'http://localhost:5000/api';
+  }
+  return '/api';
+};
+
 export const casesApi = createApi({
   reducerPath: 'casesApi',
   baseQuery: fetchBaseQuery({
-    baseUrl: '/api',
+    baseUrl: getBaseUrl(),
   }),
   tagTypes: ['Phone', 'Case', 'Stats'],
   endpoints: (builder) => ({

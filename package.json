@@ -1,6 +1,50 @@
 {
+  "name": "cases-management-system",
+  "version": "1.0.0",
+  "description": "Cases Management System Desktop Application",
+  "main": "electron/main.js",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron .",
+    "dev:electron": "electron .",
+    "dev:client": "npm run dev --prefix client",
+    "dev:api": "npm run dev --prefix api",
+    "build:client": "npm run build --prefix client",
+    "build:api": "npm run build --prefix api",
+    "build": "npm run build:api && npm run build:client",
+    "pack": "npm run build && electron-builder --dir",
+    "dist": "npm run build && electron-builder"
+  },
   "devDependencies": {
     "electron": "^45.4.1",
     "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.casesmanagement.system",
+    "productName": "Cases Management System",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "api/dist/**/*",
+      "api/node_modules/**/*",
+      "client/dist/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   }
 }
