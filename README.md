@@ -1,66 +1,146 @@
-# Setup on another computer
+# Cases Management System (Desktop & Web)
 
-This is the quick setup guide for running the project locally. You only need
-Node.js and a copy of this repository. The app stores its data in a local
-SQLite file, so there is no database server or account to configure.
+## Prerequisites
 
-## Before starting
+- **Node.js LTS** (version 20 or newer, recommended v22+): Download from [nodejs.org](https://nodejs.org/).
+- **Git**: Download from [git-scm.com](https://git-scm.com/).
 
-Install the current **Node.js LTS** release (Node 20 or newer) from
-[nodejs.org](https://nodejs.org/). `npm` is included with Node.js.
+---
 
-Clone the project and open its folder:
+## 1. Setup & Installation
+
+Clone the repository and open the folder:
 
 ```powershell
 git clone https://github.com/younesabourrig01/cases_ms.git cases_managment_system
 cd cases_managment_system
 ```
 
-## Install dependencies
-
-Run these commands once on each new computer:
+Install the dependencies for the root, backend, and frontend:
 
 ```powershell
+# 1. Install root dependencies (Electron & Builder)
+npm install
+
+# 2. Install backend dependencies (Express & SQLite)
 cd api
 npm install
+
+# 3. Install frontend dependencies (React & Vite)
 cd ..\client
 npm install
+
+# Return to root
+cd ..
 ```
 
-Do not copy `node_modules`; `npm install` recreates it correctly for the new
-machine.
+> **Note**: If Electron needs to finish downloading its prebuilt binary, run:
+>
+> ```powershell
+> node node_modules/electron/install.js
+> ```
 
-## Run the app
+---
 
-Open **two PowerShell windows** in the project folder.
+## 2. Running as a Desktop App (Recommended)
 
-In the first window, start the API:
+### A. Quick Start (Desktop Production Build)
+
+Build both the frontend and backend, then launch the desktop app:
 
 ```powershell
-cd api
-npm run dev
+# Build both client and api
+npm run build
+
+# Start the desktop app
+npm start
 ```
 
-Wait until it says the API is running on port `5000`.
+_Electron will automatically launch the built-in SQLite Express API in the background on port `5000` and display the desktop window._
 
-In the second window, start the website:
+---
+
+### B. Development Mode (with Live Hot-Reloading)
+
+If you are developing or modifying the UI and want live hot-reloading:
+
+1. **Terminal 1** (start Vite frontend dev server):
+   ```powershell
+   npm run dev:client
+   ```
+2. **Terminal 2** (launch Electron desktop window):
+   ```powershell
+   npm start
+   ```
+
+_Electron detects the active Vite server at `http://localhost:5173` and connects with Hot Module Replacement (HMR)._
+
+---
+
+## 3. Packaging into Windows Executable (.exe)
+
+To generate a standalone Windows installer (`.exe`) or portable application that can be distributed to other computers:
 
 ```powershell
-cd client
-npm run dev
+# Package the app using electron-builder
+npm run dist
 ```
 
-Open the URL printed by Vite—normally
-[http://localhost:5173](http://localhost:5173)—in a browser. Keep both
-terminals running while using the app. Stop either one with `Ctrl+C`.
+The compiled installer and portable binaries will be created in the `release/` directory:
 
-## Notes
+- **`release/Cases Management System Setup 1.0.0.exe`** (Standard Windows Installer)
+- **`release/Cases Management System 1.0.0.exe`** (Portable standalone executable)
 
-- The SQLite database is created automatically the first time the API starts.
-- No `.env` file or MongoDB setup is required for the normal local/offline
-  setup.
-- Keep the database file private; it contains the app's saved data.
-- If `npm install` fails while installing `better-sqlite3`, update Node.js to
-  the latest LTS release and run the command again.
-- If PowerShell says script execution is disabled for `npm.ps1`, use `npm.cmd`
-  in the same commands (for example, `npm.cmd install`).
+---
+
+## 4. Running in Web Browser Mode (Optional)
+
+If you prefer to run the app in a regular web browser without Electron:
+
+1. **Window 1 (Backend API):**
+   ```powershell
+   cd api
+   npm run dev
+   ```
+2. **Window 2 (Frontend Client):**
+   ```powershell
+   cd client
+   npm run dev
+   ```
+3. Open your browser at [http://localhost:5173](http://localhost:5173).
+
+---
+
+## Project Structure
+
+```
+cases_managment_system/
+├── electron/
+│   ├── main.js             # Electron main process (lifecycle & backend orchestration)
+│   ├── preload.cjs         # Context bridge for secure window controls
+├── api/                    # Express.js REST API + SQLite backend
+│   ├── src/                # Controllers, routes, and SQLite schema
+│   ├── dist/               # Compiled server bundle (server.cjs)
+│   └── local_cases.sqlite  # Local database file
+├── client/                 # React 19 + TypeScript + Vite frontend
+│   ├── src/                # UI components, store, RTK Query API
+│   └── dist/               # Production frontend build
+├── package.json            # Root configuration, scripts & electron-builder settings
+└── README.md
+```
+
+---
+
+## Database & Data Persistence
+
+- **100% Offline-First**: Uses local SQLite database (`local_cases.sqlite`) via `better-sqlite3`. No external database server or internet connection is required.
+- **Packaged App**: When installed via the `.exe` installer, data is safely stored in the user's OS application directory (`%APPDATA%/cases-management-system/`) to persist across updates.
+- **Backup**: To back up your data, copy the `local_cases.sqlite` file.
+
+---
+
+## Troubleshooting
+
+- **`better-sqlite3` build issues**: Ensure you are using the Node.js LTS release.
+- **PowerShell execution policy error**: If PowerShell displays an error like `File ... cannot be loaded because running scripts is disabled`, use `npm.cmd` instead of `npm` (e.g. `npm.cmd start`).
+- **Port 5000 in use**: If another process is using port `5000`, close it or specify another port via the `PORT` environment variable before running.
