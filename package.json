@@ -17,6 +17,9 @@
     "pack": "npm run build && electron-builder --dir",
     "dist": "npm run build && electron-builder"
   },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0"
+  },
   "devDependencies": {
     "electron": "^45.4.1",
     "electron-builder": "^26.18.0"

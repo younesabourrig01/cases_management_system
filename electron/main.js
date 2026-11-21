@@ -92,9 +92,15 @@ async function ensureBackendStarted() {
     DB_PATH: dbPath,
   };
 
-  // Launch with node
-  apiProcess = spawn('node', [serverScript], {
-    env,
+  // When packaged, use Electron's bundled executable as a node runtime so the user does not need Node.js installed.
+  // In development, use system node.
+  const executable = app.isPackaged ? process.execPath : 'node';
+  const spawnEnv = app.isPackaged
+    ? { ...env, ELECTRON_RUN_AS_NODE: '1' }
+    : env;
+
+  apiProcess = spawn(executable, [serverScript], {
+    env: spawnEnv,
     stdio: ['ignore', 'pipe', 'pipe'],
     shell: false,
     windowsHide: true,
