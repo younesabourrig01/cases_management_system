@@ -27,6 +27,7 @@
   "build": {
     "appId": "com.casesmanagement.system",
     "productName": "Cases Management System",
+    "npmRebuild": false,
     "directories": {
       "output": "release"
     },
