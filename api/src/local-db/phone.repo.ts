@@ -12,6 +12,7 @@ export interface LocalPhoneRow {
   updated_at: string;
   sync_status: 'synced' | 'pending_create' | 'pending_update' | 'pending_delete';
   cases_count?: number;
+  total_stock?: number;
 }
 
 export interface PhoneQueryParams {
@@ -38,9 +39,13 @@ export const phoneRepo = {
   getAll(includeDeleted = false): LocalPhoneRow[] {
     const db = getLocalDb();
     const query = includeDeleted
-      ? `SELECT p.*, (SELECT COUNT(*) FROM cases c WHERE c.phone_id = p.id AND c.is_deleted = 0) as cases_count 
+      ? `SELECT p.*,
+                (SELECT COUNT(*) FROM cases c WHERE c.phone_id = p.id AND c.is_deleted = 0) as cases_count,
+                (SELECT COALESCE(SUM(c.quantity), 0) FROM cases c WHERE c.phone_id = p.id AND c.is_deleted = 0) as total_stock
          FROM phones p ORDER BY p.created_at DESC`
-      : `SELECT p.*, (SELECT COUNT(*) FROM cases c WHERE c.phone_id = p.id AND c.is_deleted = 0) as cases_count 
+      : `SELECT p.*,
+                (SELECT COUNT(*) FROM cases c WHERE c.phone_id = p.id AND c.is_deleted = 0) as cases_count,
+                (SELECT COALESCE(SUM(c.quantity), 0) FROM cases c WHERE c.phone_id = p.id AND c.is_deleted = 0) as total_stock
          FROM phones p WHERE p.is_deleted = 0 ORDER BY p.created_at DESC`;
     return db.prepare(query).all() as LocalPhoneRow[];
   },
@@ -86,7 +91,9 @@ export const phoneRepo = {
     // Data with limit and offset
     const offset = Math.max(0, (page - 1) * limit);
     const dataSql = `
-      SELECT p.*, (SELECT COUNT(*) FROM cases c WHERE c.phone_id = p.id AND c.is_deleted = 0) as cases_count 
+      SELECT p.*,
+             (SELECT COUNT(*) FROM cases c WHERE c.phone_id = p.id AND c.is_deleted = 0) as cases_count,
+             (SELECT COALESCE(SUM(c.quantity), 0) FROM cases c WHERE c.phone_id = p.id AND c.is_deleted = 0) as total_stock
       FROM phones p 
       ${whereClause} 
       ORDER BY p.created_at DESC 
@@ -127,7 +134,9 @@ export const phoneRepo = {
   getById(id: string): LocalPhoneRow | undefined {
     const db = getLocalDb();
     const query = `
-      SELECT p.*, (SELECT COUNT(*) FROM cases c WHERE c.phone_id = p.id AND c.is_deleted = 0) as cases_count 
+      SELECT p.*,
+             (SELECT COUNT(*) FROM cases c WHERE c.phone_id = p.id AND c.is_deleted = 0) as cases_count,
+             (SELECT COALESCE(SUM(c.quantity), 0) FROM cases c WHERE c.phone_id = p.id AND c.is_deleted = 0) as total_stock
       FROM phones p WHERE p.id = ? AND p.is_deleted = 0
     `;
     return db.prepare(query).get(id) as LocalPhoneRow | undefined;

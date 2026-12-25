@@ -23,6 +23,8 @@ export default function App() {
   const { data: stats } = useGetStatsQuery();
   const totalPhones = stats?.totalPhones || 0;
   const totalCases = stats?.totalCases || 0;
+  const totalStock = stats?.totalStock || 0;
+  const lowStockCount = stats?.lowStockCount || 0;
   const availableBrands = stats?.brands || [];
 
   // All phones list for dropdown in modals
@@ -124,8 +126,13 @@ export default function App() {
 
       {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Simple 2-Stat Overview (Phones & Cases only) */}
-        <StatsOverview totalPhones={totalPhones} totalCases={totalCases} />
+        {/* Overview Stats */}
+        <StatsOverview
+          totalPhones={totalPhones}
+          totalCases={totalCases}
+          totalStock={totalStock}
+          lowStockCount={lowStockCount}
+        />
 
         {/* Tab Content */}
         {activeTab === 'phones' ? (

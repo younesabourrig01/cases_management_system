@@ -36,6 +36,12 @@ export const getLocalDb = (options?: DatabaseOptions): Database.Database => {
   // Execute initial schema
   dbInstance.exec(initSchemaSql);
 
+  // Migrate existing databases to include quantity column on cases
+  const caseColumns = dbInstance.prepare('PRAGMA table_info(cases)').all() as { name: string }[];
+  if (!caseColumns.some((col) => col.name === 'quantity')) {
+    dbInstance.exec('ALTER TABLE cases ADD COLUMN quantity INTEGER NOT NULL DEFAULT 0');
+  }
+
   console.log(`[SQLite] Local database connected at: ${resolvedPath}`);
   return dbInstance;
 };

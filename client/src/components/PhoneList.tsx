@@ -210,10 +210,11 @@ export const PhoneList: React.FC<PhoneListProps> = ({
                     </span>
                   )}
 
-                  {/* Cases Count Badge */}
+                  {/* Cases Count & Stock Badge */}
                   <span className="absolute top-3 right-3 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs flex items-center gap-1">
                     <Layers className="w-3 h-3" />
-                    {phone.cases_count || 0} {phone.cases_count === 1 ? 'case' : 'cases'}
+                    {phone.cases_count || 0} {phone.cases_count === 1 ? 'model' : 'models'} ·{' '}
+                    {phone.total_stock ?? 0} in stock
                   </span>
                 </div>
 

@@ -9,6 +9,7 @@ export interface Phone {
   updated_at: string;
   sync_status: string;
   cases_count?: number;
+  total_stock?: number;
 }
 
 export interface Case {
@@ -17,6 +18,7 @@ export interface Case {
   phone_name?: string;
   name: string;
   image: string;
+  quantity: number;
   is_deleted: number;
   deleted_at: string | null;
   created_at: string;
@@ -44,6 +46,8 @@ export interface PaginatedResponse<T> {
 export interface StatsData {
   totalPhones: number;
   totalCases: number;
+  totalStock?: number;
+  lowStockCount?: number;
   brands: string[];
 }
 
@@ -63,9 +67,11 @@ export interface CreateCaseInput {
   phoneId: string;
   name: string;
   image?: string;
+  quantity?: number;
 }
 
 export interface UpdateCaseInput {
   name?: string;
   image?: string;
+  quantity?: number;
 }

@@ -7,6 +7,7 @@ export interface LocalCaseRow {
   phone_name?: string;
   name: string;
   image: string;
+  quantity: number;
   is_deleted: number;
   deleted_at: string | null;
   created_at: string;
@@ -17,6 +18,7 @@ export interface LocalCaseRow {
 export interface CaseQueryParams {
   phoneId?: string;
   search?: string;
+  lowStockOnly?: boolean;
   page?: number;
   limit?: number;
   includeDeleted?: boolean;
@@ -40,6 +42,7 @@ export const caseRepo = {
     const {
       phoneId,
       search = '',
+      lowStockOnly = false,
       page = 1,
       limit = 12,
       includeDeleted = false,
@@ -61,6 +64,10 @@ export const caseRepo = {
       conditions.push('(c.name LIKE ? OR p.name LIKE ?)');
       const term = `%${search.trim()}%`;
       args.push(term, term);
+    }
+
+    if (lowStockOnly) {
+      conditions.push('c.quantity <= 5');
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -103,6 +110,22 @@ export const caseRepo = {
   getTotalCount(): number {
     const db = getLocalDb();
     const row = db.prepare('SELECT COUNT(*) as total FROM cases WHERE is_deleted = 0').get() as { total: number };
+    return row?.total || 0;
+  },
+
+  getTotalStock(): number {
+    const db = getLocalDb();
+    const row = db.prepare('SELECT COALESCE(SUM(quantity), 0) as total FROM cases WHERE is_deleted = 0').get() as {
+      total: number;
+    };
+    return row?.total || 0;
+  },
+
+  getLowStockCount(threshold = 5): number {
+    const db = getLocalDb();
+    const row = db
+      .prepare('SELECT COUNT(*) as total FROM cases WHERE is_deleted = 0 AND quantity <= ?')
+      .get(threshold) as { total: number };
     return row?.total || 0;
   },
 
@@ -163,17 +186,18 @@ export const caseRepo = {
   /**
    * Creates a new case locally.
    */
-  create(data: { phoneId: string; name: string; image?: string; id?: string }): LocalCaseRow {
+  create(data: { phoneId: string; name: string; image?: string; quantity?: number; id?: string }): LocalCaseRow {
     const db = getLocalDb();
     const now = new Date().toISOString();
     const id = data.id || generateId();
+    const quantity = Math.max(0, Math.floor(data.quantity ?? 0));
 
     const stmt = db.prepare(`
-      INSERT INTO cases (id, phone_id, name, image, is_deleted, created_at, updated_at, sync_status)
-      VALUES (?, ?, ?, ?, 0, ?, ?, 'synced')
+      INSERT INTO cases (id, phone_id, name, image, quantity, is_deleted, created_at, updated_at, sync_status)
+      VALUES (?, ?, ?, ?, ?, 0, ?, ?, 'synced')
     `);
 
-    stmt.run(id, data.phoneId, data.name.trim(), (data.image || '').trim(), now, now);
+    stmt.run(id, data.phoneId, data.name.trim(), (data.image || '').trim(), quantity, now, now);
 
     return this.getById(id)!;
   },
@@ -181,7 +205,7 @@ export const caseRepo = {
   /**
    * Updates an existing case.
    */
-  update(id: string, data: Partial<{ name: string; image: string }>): LocalCaseRow | undefined {
+  update(id: string, data: Partial<{ name: string; image: string; quantity: number }>): LocalCaseRow | undefined {
     const db = getLocalDb();
     const existing = this.getById(id);
     if (!existing) return undefined;
@@ -189,12 +213,33 @@ export const caseRepo = {
     const now = new Date().toISOString();
     const name = data.name !== undefined ? data.name.trim() : existing.name;
     const image = data.image !== undefined ? data.image.trim() : existing.image;
+    const quantity =
+      data.quantity !== undefined ? Math.max(0, Math.floor(data.quantity)) : existing.quantity;
 
     db.prepare(`
       UPDATE cases
-      SET name = ?, image = ?, updated_at = ?
+      SET name = ?, image = ?, quantity = ?, updated_at = ?
       WHERE id = ?
-    `).run(name, image, now, id);
+    `).run(name, image, quantity, now, id);
+
+    return this.getById(id);
+  },
+
+  /**
+   * Atomically adjusts case stock by a positive or negative delta (clamped to >= 0).
+   */
+  adjustStock(id: string, delta: number): LocalCaseRow | undefined {
+    const db = getLocalDb();
+    const existing = this.getById(id);
+    if (!existing) return undefined;
+
+    const now = new Date().toISOString();
+
+    db.prepare(`
+      UPDATE cases
+      SET quantity = MAX(0, quantity + ?), updated_at = ?
+      WHERE id = ?
+    `).run(Math.trunc(delta), now, id);
 
     return this.getById(id);
   },

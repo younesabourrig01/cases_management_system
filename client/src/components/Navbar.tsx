@@ -20,9 +20,11 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="flex items-center justify-between h-16">
           {/* Logo & Brand Name */}
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-indigo-200">
-              <Smartphone className="w-5 h-5" />
-            </div>
+            <img
+              src="./logo.jpeg"
+              alt="Confika Logo"
+              className="w-10 h-10 rounded-xl object-cover border border-slate-200 shadow-xs"
+            />
             <div>
               <h1 className="text-xl font-bold text-slate-900 tracking-tight">Confika</h1>
               <p className="text-xs text-slate-400 font-medium">Cases & Phone Management</p>

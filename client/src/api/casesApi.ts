@@ -101,12 +101,13 @@ export const casesApi = createApi({
     // Paginated & Searchable Cases (Database-level search)
     getCases: builder.query<
       PaginatedResponse<Case>,
-      { search?: string; phoneId?: string; page?: number; limit?: number } | void
+      { search?: string; phoneId?: string; lowStock?: boolean; page?: number; limit?: number } | void
     >({
       query: (args) => {
         const params = new URLSearchParams();
         if (args?.search) params.append('search', args.search);
         if (args?.phoneId) params.append('phoneId', args.phoneId);
+        if (args?.lowStock) params.append('lowStock', 'true');
         if (args?.page) params.append('page', String(args.page));
         if (args?.limit) params.append('limit', String(args.limit));
         const queryStr = params.toString();
@@ -141,6 +142,23 @@ export const casesApi = createApi({
       invalidatesTags: (_result, _error, { id }) => [
         { type: 'Case', id },
         'Case',
+        'Phone',
+        'Stats',
+      ],
+    }),
+
+    adjustCaseStock: builder.mutation<Case, { id: string; delta: number }>({
+      query: ({ id, delta }) => ({
+        url: `/cases/${id}/stock`,
+        method: 'PATCH',
+        body: { delta },
+      }),
+      transformResponse: (response: ApiResponse<Case>) => response.data,
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: 'Case', id },
+        'Case',
+        'Phone',
+        'Stats',
       ],
     }),
 
@@ -166,5 +184,6 @@ export const {
   useGetCaseByIdQuery,
   useCreateCaseMutation,
   useUpdateCaseMutation,
+  useAdjustCaseStockMutation,
   useDeleteCaseMutation,
 } = casesApi;
