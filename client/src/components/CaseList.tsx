@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Search,
   Plus,
+  Minus,
   Layers,
   Edit2,
   Trash2,
@@ -9,9 +10,13 @@ import {
   X,
   Filter,
   Loader2,
+  AlertTriangle,
 } from 'lucide-react';
-import { useGetCasesQuery } from '../api/casesApi';
+import toast from 'react-hot-toast';
+import { useGetCasesQuery, useAdjustCaseStockMutation } from '../api/casesApi';
 import type { Case, Phone } from '../types';
+
+const LOW_STOCK_THRESHOLD = 5;
 
 interface CaseListProps {
   phones: Phone[];
@@ -34,8 +39,11 @@ export const CaseList: React.FC<CaseListProps> = ({
 }) => {
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [lowStockOnly, setLowStockOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [accumulatedCases, setAccumulatedCases] = useState<Case[]>([]);
+
+  const [adjustCaseStock] = useAdjustCaseStockMutation();
 
   // Debounce search input for database query
   useEffect(() => {
@@ -45,17 +53,18 @@ export const CaseList: React.FC<CaseListProps> = ({
     return () => clearTimeout(handler);
   }, [searchInput]);
 
-  // Reset pagination when search or phone filter changes
+  // Reset pagination when search, phone filter, or low-stock filter changes
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, selectedPhoneId]);
+  }, [debouncedSearch, selectedPhoneId, lowStockOnly]);
 
   // Fetch paginated cases from database
   const { data, isLoading, isFetching } = useGetCasesQuery({
     search: debouncedSearch,
     phoneId: selectedPhoneId || undefined,
+    lowStock: lowStockOnly || undefined,
     page,
-    limit: 12,
+    limit: 20,
   });
 
   // Accumulate cases for infinite scroll
@@ -101,8 +110,53 @@ export const CaseList: React.FC<CaseListProps> = ({
     return phones.find((p) => p.id === selectedPhoneId) || null;
   }, [selectedPhoneId, phones]);
 
+  const handleAdjustStock = async (caseItem: Case, delta: number) => {
+    const currentQty = caseItem.quantity ?? 0;
+    if (delta < 0 && currentQty <= 0) return;
+
+    const nextQty = Math.max(0, currentQty + delta);
+
+    // Optimistic update in local list so multi-page items update immediately
+    setAccumulatedCases((prev) =>
+      prev.map((c) => (c.id === caseItem.id ? { ...c, quantity: nextQty } : c))
+    );
+
+    try {
+      await adjustCaseStock({ id: caseItem.id, delta }).unwrap();
+    } catch (err: any) {
+      // Revert on failure
+      setAccumulatedCases((prev) =>
+        prev.map((c) => (c.id === caseItem.id ? { ...c, quantity: currentQty } : c))
+      );
+      toast.error(err?.data?.message || 'Failed to update stock');
+    }
+  };
+
+  const getStockBadge = (qty: number) => {
+    if (qty <= 0) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+          Out of stock
+        </span>
+      );
+    }
+    if (qty <= LOW_STOCK_THRESHOLD) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+          <AlertTriangle className="w-3 h-3" />
+          Low stock
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+        In stock
+      </span>
+    );
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Active Phone Filter Banner */}
       {activePhone && (
         <div className="bg-gradient-to-r from-indigo-50 to-blue-50 border border-indigo-200/80 rounded-2xl p-4 flex items-center justify-between shadow-2xs">
@@ -149,8 +203,8 @@ export const CaseList: React.FC<CaseListProps> = ({
           )}
         </div>
 
-        {/* Dropdown phone filter (if not already locked by active banner) */}
-        <div className="flex items-center gap-2">
+        {/* Filters & Add Button */}
+        <div className="flex items-center gap-2 flex-wrap">
           {!activePhone && (
             <div className="relative">
               <Filter className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -169,6 +223,20 @@ export const CaseList: React.FC<CaseListProps> = ({
             </div>
           )}
 
+          {/* Low Stock Filter Toggle */}
+          <button
+            type="button"
+            onClick={() => setLowStockOnly((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-xl border transition-colors ${
+              lowStockOnly
+                ? 'bg-amber-50 text-amber-800 border-amber-300'
+                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+            }`}
+          >
+            <AlertTriangle className="w-4 h-4" />
+            <span>Low Stock</span>
+          </button>
+
           {/* Add Case Button */}
           <button
             onClick={onAddCase}
@@ -180,17 +248,20 @@ export const CaseList: React.FC<CaseListProps> = ({
         </div>
       </div>
 
-      {/* Grid of Case Cards */}
+      {/* 2-Column Split Horizontal Stock Cards */}
       {isLoading && page === 1 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-          {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+          {[1, 2, 3, 4, 5, 6].map((n) => (
             <div
               key={n}
-              className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs animate-pulse space-y-3"
+              className="bg-white rounded-xl p-3 border border-slate-200/80 shadow-xs animate-pulse flex items-center gap-3.5"
             >
-              <div className="w-full h-36 bg-slate-100 rounded-xl" />
-              <div className="h-4 bg-slate-100 rounded-md w-3/4" />
-              <div className="h-3 bg-slate-100 rounded-md w-1/2" />
+              <div className="w-16 h-16 bg-slate-100 rounded-lg shrink-0" />
+              <div className="flex-1 space-y-2">
+                <div className="h-4 bg-slate-100 rounded-md w-2/3" />
+                <div className="h-3 bg-slate-100 rounded-md w-1/2" />
+              </div>
+              <div className="w-24 h-8 bg-slate-100 rounded-lg shrink-0" />
             </div>
           ))}
         </div>
@@ -201,8 +272,8 @@ export const CaseList: React.FC<CaseListProps> = ({
           </div>
           <h4 className="text-base font-bold text-slate-800">No cases found</h4>
           <p className="text-sm text-slate-500 mt-1 max-w-sm mx-auto">
-            {searchInput || selectedPhoneId
-              ? 'No cases match your search query in the database.'
+            {searchInput || selectedPhoneId || lowStockOnly
+              ? 'No cases match your current search or filter.'
               : 'Add your first phone case to this catalog.'}
           </p>
           <button
@@ -215,68 +286,108 @@ export const CaseList: React.FC<CaseListProps> = ({
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-            {accumulatedCases.map((c) => (
-              <div
-                key={c.id}
-                className="group bg-white rounded-2xl border border-slate-200/80 hover:border-indigo-200 shadow-xs hover:shadow-md transition-all flex flex-col overflow-hidden"
-              >
-                {/* Image Preview Container */}
-                <div className="relative w-full h-40 bg-gradient-to-b from-slate-50 to-slate-100/60 p-4 flex items-center justify-center border-b border-slate-100 overflow-hidden">
-                  {c.image ? (
-                    <img
-                      src={c.image}
-                      alt={c.name}
-                      className="max-h-full max-w-full object-contain drop-shadow-sm group-hover:scale-105 transition-transform duration-300"
-                      onError={(e) => {
-                        (e.target as HTMLElement).style.display = 'none';
-                      }}
-                    />
-                  ) : (
-                    <div className="flex flex-col items-center justify-center text-slate-300">
-                      <Layers className="w-12 h-12 stroke-1" />
-                      <span className="text-xs text-slate-400 mt-1 font-medium">No image</span>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+            {accumulatedCases.map((c) => {
+              const qty = c.quantity ?? 0;
+              const isLow = qty <= LOW_STOCK_THRESHOLD;
+
+              return (
+                <div
+                  key={c.id}
+                  className={`group bg-white rounded-xl border p-3 shadow-xs hover:shadow-sm transition-all flex items-center gap-3.5 ${
+                    qty === 0
+                      ? 'border-rose-200/90 hover:border-rose-300'
+                      : isLow
+                      ? 'border-amber-200/90 hover:border-amber-300'
+                      : 'border-slate-200/80 hover:border-indigo-200'
+                  }`}
+                >
+                  {/* Left: Compact Product Thumbnail */}
+                  <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-lg bg-slate-50 border border-slate-100 shrink-0 flex items-center justify-center overflow-hidden p-1.5">
+                    {c.image ? (
+                      <img
+                        src={c.image}
+                        alt={c.name}
+                        className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-200"
+                        onError={(e) => {
+                          (e.target as HTMLElement).style.display = 'none';
+                        }}
+                      />
+                    ) : (
+                      <Layers className="w-7 h-7 text-slate-300 stroke-1.5" />
+                    )}
+                  </div>
+
+                  {/* Middle: Product Info & Stock Status */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h4 className="font-bold text-slate-900 text-sm truncate group-hover:text-indigo-600 transition-colors">
+                        {c.name}
+                      </h4>
+                      {getStockBadge(qty)}
                     </div>
-                  )}
 
-                  {/* Phone Compatibility Tag */}
-                  <span className="absolute top-3 left-3 max-w-[80%] truncate px-2.5 py-1 rounded-lg text-xs font-semibold bg-white/95 backdrop-blur-xs text-slate-700 border border-slate-200 shadow-2xs flex items-center gap-1">
-                    <Smartphone className="w-3 h-3 text-indigo-500 shrink-0" />
-                    <span className="truncate">{c.phone_name || 'Phone'}</span>
-                  </span>
-                </div>
-
-                {/* Card Body */}
-                <div className="p-4 flex-1 flex flex-col justify-between">
-                  <div>
-                    <h4 className="font-bold text-slate-900 text-sm leading-snug group-hover:text-indigo-600 transition-colors">
-                      {c.name}
-                    </h4>
-                    <p className="text-xs text-slate-400 mt-1">
-                      Added {new Date(c.created_at).toLocaleDateString()}
-                    </p>
+                    <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-1 truncate">
+                      <Smartphone className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                      <span className="truncate font-medium">{c.phone_name || 'Phone'}</span>
+                    </div>
                   </div>
 
-                  {/* Card Actions */}
-                  <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-end gap-1">
-                    <button
-                      onClick={() => onEditCase(c)}
-                      title="Edit case"
-                      className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
-                    >
-                      <Edit2 className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => onDeleteCase(c)}
-                      title="Delete case"
-                      className="p-1.5 text-rose-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                  {/* Right: Stock Stepper & Actions */}
+                  <div className="flex items-center gap-2 shrink-0">
+                    {/* Stock Quantity Control (- qty +) */}
+                    <div className="inline-flex items-center bg-slate-50 border border-slate-200 rounded-lg p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => handleAdjustStock(c, -1)}
+                        disabled={qty <= 0}
+                        title="Decrease stock"
+                        className="w-7 h-7 flex items-center justify-center rounded-md text-slate-600 hover:bg-white hover:text-rose-600 hover:shadow-2xs disabled:opacity-35 disabled:pointer-events-none transition-all"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <span
+                        className={`min-w-[2rem] text-center text-xs font-bold tabular-nums px-1 ${
+                          qty === 0
+                            ? 'text-rose-600'
+                            : isLow
+                            ? 'text-amber-700'
+                            : 'text-slate-800'
+                        }`}
+                      >
+                        {qty}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleAdjustStock(c, 1)}
+                        title="Increase stock"
+                        className="w-7 h-7 flex items-center justify-center rounded-md text-slate-600 hover:bg-white hover:text-emerald-600 hover:shadow-2xs transition-all"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {/* Edit & Delete Buttons */}
+                    <div className="flex items-center gap-0.5 border-l border-slate-100 pl-1.5">
+                      <button
+                        onClick={() => onEditCase(c)}
+                        title="Edit case"
+                        className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => onDeleteCase(c)}
+                        title="Delete case"
+                        className="p-1.5 text-rose-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Infinite Scroll Sentinel & Loader */}

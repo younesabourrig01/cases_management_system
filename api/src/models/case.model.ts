@@ -4,6 +4,7 @@ export interface ICase extends Document {
   phoneId: Types.ObjectId;
   name: string;
   image?: string;
+  quantity: number;
   isDeleted: boolean;
   deletedAt?: Date | null;
   createdAt: Date;
@@ -28,6 +29,11 @@ const caseSchema = new Schema<ICase>(
       type: String,
       trim: true,
       default: '',
+    },
+    quantity: {
+      type: Number,
+      default: 0,
+      min: [0, 'Quantity cannot be negative'],
     },
     isDeleted: {
       type: Boolean,

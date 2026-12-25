@@ -23,6 +23,7 @@ export const CaseModal: React.FC<CaseModalProps> = ({
   const [phoneId, setPhoneId] = useState('');
   const [name, setName] = useState('');
   const [image, setImage] = useState('');
+  const [quantity, setQuantity] = useState<number>(1);
 
   const [createCase, { isLoading: isCreating }] = useCreateCaseMutation();
   const [updateCase, { isLoading: isUpdating }] = useUpdateCaseMutation();
@@ -34,10 +35,12 @@ export const CaseModal: React.FC<CaseModalProps> = ({
       setPhoneId(caseToEdit.phone_id);
       setName(caseToEdit.name);
       setImage(caseToEdit.image || '');
+      setQuantity(caseToEdit.quantity ?? 0);
     } else {
       setPhoneId(defaultPhoneId || (phones.length > 0 ? phones[0].id : ''));
       setName('');
       setImage('');
+      setQuantity(1);
     }
   }, [caseToEdit, defaultPhoneId, phones, isOpen]);
 
@@ -63,6 +66,7 @@ export const CaseModal: React.FC<CaseModalProps> = ({
           body: {
             name: name.trim(),
             image: image.trim(),
+            quantity: Math.max(0, Math.floor(Number(quantity) || 0)),
           },
         }).unwrap();
         toast.success(`Updated "${name.trim()}" successfully!`);
@@ -71,6 +75,7 @@ export const CaseModal: React.FC<CaseModalProps> = ({
           phoneId,
           name: name.trim(),
           image: image.trim(),
+          quantity: Math.max(0, Math.floor(Number(quantity) || 0)),
         }).unwrap();
         toast.success(`Added case "${name.trim()}" successfully!`);
       }
@@ -144,6 +149,21 @@ export const CaseModal: React.FC<CaseModalProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-hidden focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 transition-all text-slate-900 placeholder:text-slate-400"
+            />
+          </div>
+
+          {/* Stock Quantity */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+              Stock Quantity
+            </label>
+            <input
+              type="number"
+              min={0}
+              step={1}
+              value={quantity}
+              onChange={(e) => setQuantity(Math.max(0, parseInt(e.target.value || '0', 10) || 0))}
+              className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-hidden focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 transition-all text-slate-900"
             />
           </div>
 

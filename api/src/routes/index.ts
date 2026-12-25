@@ -19,12 +19,16 @@ router.get('/health', (_req, res) => {
 router.get('/stats', (_req, res) => {
   const totalPhones = phoneRepo.getTotalCount();
   const totalCases = caseRepo.getTotalCount();
+  const totalStock = caseRepo.getTotalStock();
+  const lowStockCount = caseRepo.getLowStockCount(5);
   const brands = phoneRepo.getAllBrands();
   res.status(200).json({
     success: true,
     data: {
       totalPhones,
       totalCases,
+      totalStock,
+      lowStockCount,
       brands,
     },
   });

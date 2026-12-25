@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS cases (
   phone_id TEXT NOT NULL,
   name TEXT NOT NULL,
   image TEXT DEFAULT '',
+  quantity INTEGER NOT NULL DEFAULT 0,
   is_deleted INTEGER NOT NULL DEFAULT 0,
   deleted_at TEXT DEFAULT NULL,
   created_at TEXT NOT NULL,

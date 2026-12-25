@@ -4,6 +4,7 @@ import { validate } from '../middlewares/validate.middleware';
 import {
   createCaseSchema,
   updateCaseSchema,
+  adjustStockSchema,
   caseIdParamSchema,
   phoneIdParamForCasesSchema,
 } from '../validations';
@@ -25,6 +26,11 @@ router.patch(
   '/:id',
   validate({ params: caseIdParamSchema, body: updateCaseSchema }),
   caseController.updateCase
+);
+router.patch(
+  '/:id/stock',
+  validate({ params: caseIdParamSchema, body: adjustStockSchema }),
+  caseController.adjustCaseStock
 );
 router.delete('/:id', validate({ params: caseIdParamSchema }), caseController.deleteCase);
 
