@@ -16,7 +16,6 @@
 ## Prerequisites
 
 - **Node.js LTS** (version 20 or newer, recommended v22+): Download from [nodejs.org](https://nodejs.org/).
-- **Git**: Download from [git-scm.com](https://git-scm.com/).
 
 ---
 
